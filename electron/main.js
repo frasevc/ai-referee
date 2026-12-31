@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require("electron");
+const { app, BrowserWindow, dialog, desktopCapturer, ipcMain, session } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,6 +8,7 @@ let mainWindow = null;
 let backendProcess = null;
 let backendLog = null;
 let shuttingDown = false;
+let selectedDisplaySourceId = null;
 
 function startBackend() {
   const logPath = path.join(app.getPath("userData"), "backend.log");
@@ -51,6 +52,16 @@ async function waitForBackend(timeoutMs = 30000) {
   throw new Error("Backend se nespustil v časovém limitu. Zkontroluj backend.log.");
 }
 
+ipcMain.handle("screen:list-sources", async () => {
+  const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
+  return sources.map(source => ({ id: source.id, name: source.name, kind: source.id.startsWith("screen:") ? "screen" : "window" }));
+});
+ipcMain.handle("screen:set-source", (_event, sourceId) => {
+  if (typeof sourceId !== "string" || sourceId.length > 512) return false;
+  selectedDisplaySourceId = sourceId;
+  return true;
+});
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280, height: 850, minWidth: 900, minHeight: 650, show: false,
@@ -75,6 +86,14 @@ app.whenReady().then(async () => {
   try {
     startBackend();
     await waitForBackend();
+    session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ["screen", "window"] });
+        const source = sources.find(item => item.id === selectedDisplaySourceId);
+        if (!source) return callback({});
+        callback({ video: source, audio: false });
+      } catch { callback({}); }
+    });
     createWindow();
   } catch (error) {
     dialog.showErrorBox("AI Referee – spuštění se nezdařilo",
