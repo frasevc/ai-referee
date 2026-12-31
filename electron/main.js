@@ -65,7 +65,7 @@ async function waitForBackend(timeoutMs = 30000) {
       const response = await fetch(API_URL + "/health", { signal: AbortSignal.timeout(1000) });
       if (response.ok) {
         const health = await response.json();
-        if (health.api_version === "0.2.1") return;
+        if (health.status === "ok" && health.mode === "local-video-inspection" && health.api_version === "0.2.3") return;
         throw new Error("Backend version mismatch: " + (health.api_version || "unknown"));
       }
     } catch {}
