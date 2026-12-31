@@ -2,14 +2,14 @@
 
 Free, local-first Windows desktop prototype for football video review. Designed to avoid paid cloud APIs and subscriptions.
 
-## Current status: 0.2.0 – local video inspection (development branch build test)
+## Current status: 0.2.1 – robust local video inspection and screen-capture test
 
 Implemented:
 - Electron desktop app with Czech and English interface.
 - Video selection, drag-and-drop and playback.
 - Local FastAPI service starts automatically with the desktop app.
 - OpenCV inspection: video decode check, resolution, frame rate, frame count and duration.
-- Extracts up to 30 preview keyframes, sampled at two-second intervals.
+- Sequentially decodes video frames (more reliable than timestamp seeking for variable-frame-rate and phone recordings) and extracts up to 30 preview keyframes.\n- Uses the actually decoded frame count instead of trusting potentially incorrect container metadata.\n- Reports explicit decoder errors instead of showing an apparently completed report with empty data.\n- Screen/window capture test: choose a monitor or window, view a live preview and manually save still frames. This is capture only, not automatic analysis.
 - Windows installer bundles the local API runtime; users do not need Python or Node.js.
 - No video is sent to a paid cloud AI service.
 
