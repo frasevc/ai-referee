@@ -130,3 +130,73 @@ $("analyzeBtn").addEventListener("click", async () => {
   }
 });
 setLanguage(); checkApi(); setInterval(checkApi, 10000);
+
+/* Screen capture test: live preview and user-triggered still frames only. */
+let screenStream = null;
+const screenSource = $("screenSource");
+const screenStatus = $("screenStatus");
+async function refreshScreenSources() {
+  try {
+    const sources = await window.screenCapture.listSources();
+    screenSource.replaceChildren();
+    for (const source of sources) {
+      const option = document.createElement("option");
+      option.value = source.id;
+      option.textContent = (source.kind === "screen" ? "Monitor · " : "Okno · ") + source.name;
+      screenSource.appendChild(option);
+    }
+    screenStatus.textContent = sources.length ? "Nalezeno zdrojů: " + sources.length + ". Vyber zdroj a spusť zachytávání." : "Nebyla nalezena žádná dostupná okna ani monitory.";
+  } catch (error) {
+    screenStatus.textContent = "Seznam zdrojů obrazovky se nepodařilo načíst: " + error.message;
+  }
+}
+$("refreshSources").addEventListener("click", refreshScreenSources);
+$("startScreen").addEventListener("click", async () => {
+  if (!screenSource.value) return alert("Nejdříve vyber okno nebo monitor.");
+  try {
+    await window.screenCapture.setSource(screenSource.value);
+    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    $("screenPreview").srcObject = screenStream;
+    $("screenPreviewWrap").classList.remove("hidden");
+    $("startScreen").disabled = true;
+    $("stopScreen").disabled = false;
+    $("captureFrame").disabled = false;
+    screenStatus.textContent = "Zachytávání běží. Snímky pořizuješ ručně tlačítkem Uložit snímek.";
+    screenStream.getVideoTracks()[0].addEventListener("ended", stopScreenCapture, { once: true });
+  } catch (error) {
+    screenStatus.textContent = "Zachytávání nebylo spuštěno: " + error.message;
+  }
+});
+function stopScreenCapture() {
+  if (screenStream) screenStream.getTracks().forEach(track => track.stop());
+  screenStream = null;
+  $("screenPreview").srcObject = null;
+  $("screenPreviewWrap").classList.add("hidden");
+  $("startScreen").disabled = false;
+  $("stopScreen").disabled = true;
+  $("captureFrame").disabled = true;
+  screenStatus.textContent = "Zachytávání je zastaveno.";
+}
+$("stopScreen").addEventListener("click", stopScreenCapture);
+$("captureFrame").addEventListener("click", () => {
+  const video = $("screenPreview");
+  if (!screenStream || !video.videoWidth) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  const image = document.createElement("img");
+  image.src = canvas.toDataURL("image/jpeg", 0.88);
+  image.alt = "Kontrolní snímek obrazovky";
+  const figure = document.createElement("figure");
+  figure.className = "keyframe";
+  const caption = document.createElement("figcaption");
+  caption.textContent = new Date().toLocaleTimeString("cs-CZ") + " · " + canvas.width + " × " + canvas.height;
+  figure.append(image, caption);
+  $("screenFrames").prepend(figure);
+  screenStatus.textContent = "Kontrolní snímek uložen v náhledu aplikace. Není automaticky vyhodnocen.";
+});
+refreshScreenSources();
+window.addEventListener("beforeunload", () => {
+  if (screenStream) screenStream.getTracks().forEach(track => track.stop());
+});
