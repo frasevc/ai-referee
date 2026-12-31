@@ -5,7 +5,7 @@ app = FastAPI(title="AI Referee API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["file://", "http://localhost", "http://127.0.0.1"],
+    allow_origins=["null", "file://", "http://localhost", "http://127.0.0.1"],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
