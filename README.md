@@ -2,7 +2,7 @@
 
 Free, local-first Windows desktop app for football video review. The project is designed to avoid paid cloud APIs and subscriptions.
 
-## Current status: 0.2.1 – local video inspection and screen-capture test
+## Current status: 0.2.4 – local video inspection and screen-capture test
 
 Implemented:
 - Electron desktop app with Czech and English interface.
