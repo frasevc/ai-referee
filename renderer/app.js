@@ -83,6 +83,11 @@ $("analyzeBtn").addEventListener("click", async () => {
     const response = await fetch(API + "/api/analyze", { method:"POST", body:form });
     if (!response.ok) throw new Error("request failed");
     const result = await response.json();
+    if (!result || !result.video || !Number.isFinite(Number(result.video.width)) ||
+        !Number.isFinite(Number(result.video.height)) || !Array.isArray(result.keyframes) ||
+        result.keyframes.length === 0) {
+      throw new Error("Backend returned incomplete video data. API version: " + (result?.api_version || "unknown"));
+    }
     $("resultContent").innerHTML = "";
     const callout = document.createElement("div"); callout.className = "result-callout";
     callout.textContent = language === "cs"
@@ -124,7 +129,8 @@ $("analyzeBtn").addEventListener("click", async () => {
     $("resultPanel").classList.remove("hidden");
     $("resultPanel").scrollIntoView({behavior:"smooth",block:"start"});
   } catch (error) {
-    alert(t("failed"));
+    const detail = error?.message || t("failed");
+    alert(t("failed") + "\\n\\n" + detail);
   } finally {
     button.disabled = !selectedFile; button.querySelector("span").textContent = t("analyze");
   }
