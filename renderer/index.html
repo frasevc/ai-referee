@@ -37,7 +37,14 @@
           <p class="disclaimer" data-i18n="disclaimer">Prototyp zatím používá demonstrační odpověď. Nejde o skutečný AI verdikt ani certifikovaný VAR systém.</p>
         </div>
       </section>
-      <section class="panel result-panel hidden" id="resultPanel">
+      <section class="panel screen-panel" id="screenPanel">
+<div class="panel-heading"><div><span class="step">02</span><h2>Zachycení obrazovky</h2></div><span class="tag">SCREEN ANALYSIS · TEST</span></div>
+<p class="panel-copy">Vyber okno přehrávače nebo celý monitor. Aplikace zobrazí živý náhled a umožní uložit kontrolní snímky. Zatím nejde o automatické rozpoznávání situací ani AI verdikt.</p>
+<div class="screen-controls"><select id="screenSource" aria-label="Zdroj obrazovky"><option value="">Načítám dostupná okna…</option></select><button id="refreshSources" class="secondary">Obnovit seznam</button><button id="startScreen" class="primary">Spustit zachytávání <span>→</span></button><button id="stopScreen" class="secondary" disabled>Zastavit</button><button id="captureFrame" class="secondary" disabled>Uložit snímek</button></div>
+<div class="screen-preview hidden" id="screenPreviewWrap"><video id="screenPreview" autoplay muted playsinline></video></div>
+<p class="disclaimer" id="screenStatus">Zachytávání se spouští pouze po výslovném kliknutí a systémovém povolení.</p><div class="keyframe-grid" id="screenFrames"></div>
+</section>
+<section class="panel result-panel hidden" id="resultPanel">
         <div class="panel-heading"><div><span class="step">03</span><h2 data-i18n="resultTitle">Výstup analýzy</h2></div><span class="tag warning">DEMO MODE</span></div>
         <div id="resultContent"></div>
       </section>
