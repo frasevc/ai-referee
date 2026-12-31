@@ -47,9 +47,7 @@ async function startBackend() {
 
   backendProcess.stdout?.pipe(backendLog, { end: false });
   backendProcess.stderr?.pipe(backendLog, { end: false });
-  backendProcess.on("error", error => backendLog?.write("
-Backend process error: " + error.message + "
-"));
+  backendProcess.on("error", error => backendLog?.write("\nBackend process error: " + error.message + "\n"));
   backendProcess.on("exit", (code, signal) => {
     if (!shuttingDown) backendLog?.write(`
 Backend exited unexpectedly (code=${code}, signal=${signal})
