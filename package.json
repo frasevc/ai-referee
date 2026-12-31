@@ -6,9 +6,30 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "install:app": "npm install"
+    "dist:win": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "^34.0.0"
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "cz.aireferee.desktop",
+    "productName": "AI Referee",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": ["electron/**/*", "renderer/**/*", "package.json"],
+    "extraResources": [
+      { "from": "backend/dist/ai-referee-api.exe", "to": "backend/ai-referee-api.exe" }
+    ],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Referee",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }
