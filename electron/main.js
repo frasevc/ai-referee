@@ -53,7 +53,7 @@ async function waitForBackend(timeoutMs = 30000) {
 }
 
 ipcMain.handle("screen:list-sources", async () => {
-  const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
+  const sources = await desktopCapturer.getSources({ types: ["screen", "window"], fetchWindowIcons: false });
   return sources.map(source => ({ id: source.id, name: source.name, kind: source.id.startsWith("screen:") ? "screen" : "window" }));
 });
 ipcMain.handle("screen:set-source", (_event, sourceId) => {
