@@ -1,16 +1,30 @@
 const { app, BrowserWindow, dialog, desktopCapturer, ipcMain, session } = require("electron");
 const { spawn } = require("node:child_process");
+const net = require("node:net");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const API_URL = "http://127.0.0.1:8000";
+let API_URL = null;
 let mainWindow = null;
 let backendProcess = null;
 let backendLog = null;
 let shuttingDown = false;
 let selectedDisplaySourceId = null;
 
-function startBackend() {
+async function allocateBackendPort() {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const port = server.address().port;
+      server.close(error => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+async function startBackend() {
+  const port = await allocateBackendPort();
+  API_URL = `http://127.0.0.1:${port}`;
   const logPath = path.join(app.getPath("userData"), "backend.log");
   backendLog = fs.createWriteStream(logPath, { flags: "a" });
 
@@ -45,14 +59,14 @@ async function waitForBackend(timeoutMs = 30000) {
     }
     try {
       const response = await fetch(API_URL + "/health", { signal: AbortSignal.timeout(1000) });
-      if (response.ok) return;
+      if (response.ok) {\n        const health = await response.json();\n        if (health.api_version === "0.2.1") return;\n        throw new Error("Backend version mismatch: " + (health.api_version || "unknown"));\n      }
     } catch {}
     await new Promise(resolve => setTimeout(resolve, 400));
   }
   throw new Error("Backend se nespustil v časovém limitu. Zkontroluj backend.log.");
 }
 
-ipcMain.handle("screen:list-sources", async () => {
+ipcMain.handle("backend:get-url", () => API_URL);\nipcMain.handle("screen:list-sources", async () => {
   const sources = await desktopCapturer.getSources({ types: ["screen", "window"], fetchWindowIcons: false });
   return sources.map(source => ({ id: source.id, name: source.name, kind: source.id.startsWith("screen:") ? "screen" : "window" }));
 });
@@ -84,7 +98,7 @@ function stopBackend() {
 
 app.whenReady().then(async () => {
   try {
-    startBackend();
+    await startBackend();
     await waitForBackend();
     session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
       try {
