@@ -1,0 +1,14 @@
+{
+  "name": "ai-referee",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop football video analysis prototype",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "install:app": "npm install"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0"
+  }
+}
