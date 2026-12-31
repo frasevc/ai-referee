@@ -1,4 +1,4 @@
-const API = "http://127.0.0.1:8000";
+let API = null;
 const $ = (id) => document.getElementById(id);
 let selectedFile = null;
 let language = "cs";
@@ -45,7 +45,9 @@ async function checkApi() {
   const status = $("apiStatus");
   try {
     const response = await fetch(API + "/health");
-    if (!response.ok) throw new Error("offline");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const health = await response.json();
+    if (!health.api_version) throw new Error("Neznámá verze backendu");
     status.textContent = t("online");
     status.parentElement.classList.add("online");
   } catch {
@@ -81,26 +83,139 @@ $("analyzeBtn").addEventListener("click", async () => {
   try {
     const form = new FormData(); form.append("file", selectedFile); form.append("language", language);
     const response = await fetch(API + "/api/analyze", { method:"POST", body:form });
-    if (!response.ok) throw new Error("request failed");
+    if (!response.ok) {
+      let detail = "HTTP " + response.status;
+      try { const body = await response.json(); detail = body.detail || detail; } catch {}
+      throw new Error(detail);
+    }
     const result = await response.json();
-    const copy = result.report;
+    if (!result || !result.video || !Number.isFinite(Number(result.video.width)) ||
+        !Number.isFinite(Number(result.video.height)) || !Array.isArray(result.keyframes) ||
+        result.keyframes.length === 0) {
+      throw new Error("Backend returned incomplete video data. API version: " + (result?.api_version || "unknown"));
+    }
     $("resultContent").innerHTML = "";
-    const callout = document.createElement("div"); callout.className = "result-callout"; callout.textContent = t("demoTitle") + ". " + t("demoBody");
+    const callout = document.createElement("div"); callout.className = "result-callout";
+    callout.textContent = language === "cs"
+      ? "Technická kontrola videa dokončena. Nejde o AI verdikt ani posouzení rozhodcovské situace."
+      : "Technical video inspection completed. This is not an AI verdict or refereeing decision.";
     $("resultContent").appendChild(callout);
-    const grid = document.createElement("div"); grid.className = "result-grid";
-    for (const [heading, body] of [[t("facts"),t("factsText")],[t("rules"),t("rulesText")],[t("next"),t("nextText")]]) {
+
+    const meta = document.createElement("div"); meta.className = "result-grid";
+    const video = result.video || {};
+    const metaItems = language === "cs"
+      ? [["Rozlišení", (video.width || "—") + " × " + (video.height || "—")], ["Délka", video.duration_label || "—"], ["Snímková frekvence", (video.fps || "—") + " FPS"], ["Počet snímků", video.frame_count ?? "—"], ["Vytažené náhledy", result.sampling?.frames_extracted ?? 0]]
+      : [["Resolution", (video.width || "—") + " × " + (video.height || "—")], ["Duration", video.duration_label || "—"], ["Frame rate", (video.fps || "—") + " FPS"], ["Frame count", video.frame_count ?? "—"], ["Preview frames", result.sampling?.frames_extracted ?? 0]];
+    for (const [heading, value] of metaItems) {
       const card = document.createElement("div"); card.className = "result-card";
       const strong = document.createElement("strong"); strong.textContent = heading;
-      const p = document.createElement("p"); p.textContent = body;
-      card.append(strong,p); grid.appendChild(card);
+      const p = document.createElement("p"); p.textContent = String(value);
+      card.append(strong,p); meta.appendChild(card);
     }
-    $("resultContent").appendChild(grid);
+    $("resultContent").appendChild(meta);
+
+    const frameTitle = document.createElement("h3");
+    frameTitle.className = "frames-heading";
+    frameTitle.textContent = language === "cs" ? "Časová osa – automaticky vybrané snímky" : "Timeline – automatically sampled frames";
+    $("resultContent").appendChild(frameTitle);
+    const frames = document.createElement("div"); frames.className = "keyframe-grid";
+    for (const frame of (result.keyframes || [])) {
+      const item = document.createElement("figure"); item.className = "keyframe";
+      const img = document.createElement("img"); img.alt = "Frame at " + frame.time_seconds + " seconds";
+      img.src = "data:image/jpeg;base64," + frame.image_jpeg_base64;
+      const caption = document.createElement("figcaption"); caption.textContent = frame.time_seconds == null ? "—" : frame.time_seconds.toFixed(2) + " s";
+      item.append(img, caption); frames.appendChild(item);
+    }
+    $("resultContent").appendChild(frames);
+    const limitation = document.createElement("p"); limitation.className = "disclaimer result-limitation";
+    limitation.textContent = language === "cs"
+      ? "Co zatím aplikace neumí: nerozpoznává hráče, míč, kontakty, ofsajd ani fauly a neaplikuje Pravidla IFAB. Snímky jsou pouze technické náhledy."
+      : "Not yet supported: player, ball, contact, offside or foul detection, and IFAB rule interpretation. Frames are technical previews only.";
+    $("resultContent").appendChild(limitation);
     $("resultPanel").classList.remove("hidden");
     $("resultPanel").scrollIntoView({behavior:"smooth",block:"start"});
   } catch (error) {
-    alert(t("failed"));
+    const detail = error?.message || t("failed");
+    alert(t("failed") + "\n\n" + detail);
   } finally {
     button.disabled = !selectedFile; button.querySelector("span").textContent = t("analyze");
   }
 });
-setLanguage(); checkApi(); setInterval(checkApi, 10000);
+setLanguage();
+window.backendApi.getUrl().then(url => {
+  API = url;
+  checkApi();
+  setInterval(checkApi, 10000);
+}).catch(error => {
+  $("apiStatus").textContent = "Backend nedostupný: " + error.message;
+});
+
+/* Screen capture test: live preview and user-triggered still frames only. */
+let screenStream = null;
+const screenSource = $("screenSource");
+const screenStatus = $("screenStatus");
+async function refreshScreenSources() {
+  try {
+    const sources = await window.screenCapture.listSources();
+    screenSource.replaceChildren();
+    for (const source of sources) {
+      const option = document.createElement("option");
+      option.value = source.id;
+      option.textContent = (source.kind === "screen" ? "Monitor · " : "Okno · ") + source.name;
+      screenSource.appendChild(option);
+    }
+    screenStatus.textContent = sources.length ? "Nalezeno zdrojů: " + sources.length + ". Vyber zdroj a spusť zachytávání." : "Nebyla nalezena žádná dostupná okna ani monitory.";
+  } catch (error) {
+    screenStatus.textContent = "Seznam zdrojů obrazovky se nepodařilo načíst: " + error.message;
+  }
+}
+$("refreshSources").addEventListener("click", refreshScreenSources);
+$("startScreen").addEventListener("click", async () => {
+  if (!screenSource.value) return alert("Nejdříve vyber okno nebo monitor.");
+  try {
+    await window.screenCapture.setSource(screenSource.value);
+    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    $("screenPreview").srcObject = screenStream;
+    $("screenPreviewWrap").classList.remove("hidden");
+    $("startScreen").disabled = true;
+    $("stopScreen").disabled = false;
+    $("captureFrame").disabled = false;
+    screenStatus.textContent = "Zachytávání běží. Snímky pořizuješ ručně tlačítkem Uložit snímek.";
+    screenStream.getVideoTracks()[0].addEventListener("ended", stopScreenCapture, { once: true });
+  } catch (error) {
+    screenStatus.textContent = "Zachytávání nebylo spuštěno: " + error.message;
+  }
+});
+function stopScreenCapture() {
+  if (screenStream) screenStream.getTracks().forEach(track => track.stop());
+  screenStream = null;
+  $("screenPreview").srcObject = null;
+  $("screenPreviewWrap").classList.add("hidden");
+  $("startScreen").disabled = false;
+  $("stopScreen").disabled = true;
+  $("captureFrame").disabled = true;
+  screenStatus.textContent = "Zachytávání je zastaveno.";
+}
+$("stopScreen").addEventListener("click", stopScreenCapture);
+$("captureFrame").addEventListener("click", () => {
+  const video = $("screenPreview");
+  if (!screenStream || !video.videoWidth) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  const image = document.createElement("img");
+  image.src = canvas.toDataURL("image/jpeg", 0.88);
+  image.alt = "Kontrolní snímek obrazovky";
+  const figure = document.createElement("figure");
+  figure.className = "keyframe";
+  const caption = document.createElement("figcaption");
+  caption.textContent = new Date().toLocaleTimeString("cs-CZ") + " · " + canvas.width + " × " + canvas.height;
+  figure.append(image, caption);
+  $("screenFrames").prepend(figure);
+  screenStatus.textContent = "Kontrolní snímek uložen v náhledu aplikace. Není automaticky vyhodnocen.";
+});
+refreshScreenSources();
+window.addEventListener("beforeunload", () => {
+  if (screenStream) screenStream.getTracks().forEach(track => track.stop());
+});
