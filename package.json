@@ -6,7 +6,7 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "^34.0.0",
@@ -16,12 +16,30 @@
     "appId": "cz.aireferee.desktop",
     "productName": "AI Referee",
     "asar": true,
-    "directories": { "output": "dist" },
-    "files": ["electron/**/*", "renderer/**/*", "package.json"],
-    "extraResources": [
-      { "from": "backend/dist/ai-referee-api.exe", "to": "backend/ai-referee-api.exe" }
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "package.json"
     ],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "extraResources": [
+      {
+        "from": "backend/dist/ai-referee-api.exe",
+        "to": "backend/ai-referee-api.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
