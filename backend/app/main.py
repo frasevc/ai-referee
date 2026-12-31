@@ -7,7 +7,7 @@ import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="AI Referee API", version="0.2.1")
+app = FastAPI(title="AI Referee API", version="0.2.3")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["null", "file://", "http://localhost", "http://127.0.0.1"],
