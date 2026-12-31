@@ -120,9 +120,7 @@ app.whenReady().then(async () => {
     createWindow();
   } catch (error) {
     dialog.showErrorBox("AI Referee – spuštění se nezdařilo",
-      error.message + "
-
-Log backendu: " + path.join(app.getPath("userData"), "backend.log"));
+      error.message + "\n\nLog backendu: " + path.join(app.getPath("userData"), "backend.log"));
     app.quit();
   }
   app.on("activate", () => {
