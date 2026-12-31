@@ -32,22 +32,28 @@ async function startBackend() {
     const executable = path.join(process.resourcesPath, "backend", "ai-referee-api.exe");
     if (!fs.existsSync(executable)) throw new Error("Chybí součást backendu: " + executable);
     backendProcess = spawn(executable, [], {
-      cwd: path.dirname(executable), windowsHide: true, stdio: ["ignore", "pipe", "pipe"]
+      cwd: path.dirname(executable), windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, AI_REFEREE_PORT: String(port) }
     });
   } else {
     const python = process.platform === "win32" ? "py" : "python3";
     const args = ["-3", "-m", "uvicorn", "app.main:app", "--app-dir",
-      path.join(__dirname, "..", "backend"), "--host", "127.0.0.1", "--port", "8000"];
+      path.join(__dirname, "..", "backend"), "--host", "127.0.0.1", "--port", String(port)];
     backendProcess = spawn(python, args, {
-      cwd: path.join(__dirname, ".."), windowsHide: true, stdio: ["ignore", "pipe", "pipe"]
+      cwd: path.join(__dirname, ".."), windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, AI_REFEREE_PORT: String(port) }
     });
   }
 
   backendProcess.stdout?.pipe(backendLog, { end: false });
   backendProcess.stderr?.pipe(backendLog, { end: false });
-  backendProcess.on("error", error => backendLog?.write("\nBackend process error: " + error.message + "\n"));
+  backendProcess.on("error", error => backendLog?.write("
+Backend process error: " + error.message + "
+"));
   backendProcess.on("exit", (code, signal) => {
-    if (!shuttingDown) backendLog?.write(`\nBackend exited unexpectedly (code=${code}, signal=${signal})\n`);
+    if (!shuttingDown) backendLog?.write(`
+Backend exited unexpectedly (code=${code}, signal=${signal})
+`);
   });
 }
 
@@ -59,14 +65,19 @@ async function waitForBackend(timeoutMs = 30000) {
     }
     try {
       const response = await fetch(API_URL + "/health", { signal: AbortSignal.timeout(1000) });
-      if (response.ok) {\n        const health = await response.json();\n        if (health.api_version === "0.2.1") return;\n        throw new Error("Backend version mismatch: " + (health.api_version || "unknown"));\n      }
+      if (response.ok) {
+        const health = await response.json();
+        if (health.api_version === "0.2.1") return;
+        throw new Error("Backend version mismatch: " + (health.api_version || "unknown"));
+      }
     } catch {}
     await new Promise(resolve => setTimeout(resolve, 400));
   }
   throw new Error("Backend se nespustil v časovém limitu. Zkontroluj backend.log.");
 }
 
-ipcMain.handle("backend:get-url", () => API_URL);\nipcMain.handle("screen:list-sources", async () => {
+ipcMain.handle("backend:get-url", () => API_URL);
+ipcMain.handle("screen:list-sources", async () => {
   const sources = await desktopCapturer.getSources({ types: ["screen", "window"], fetchWindowIcons: false });
   return sources.map(source => ({ id: source.id, name: source.name, kind: source.id.startsWith("screen:") ? "screen" : "window" }));
 });
@@ -111,7 +122,9 @@ app.whenReady().then(async () => {
     createWindow();
   } catch (error) {
     dialog.showErrorBox("AI Referee – spuštění se nezdařilo",
-      error.message + "\n\nLog backendu: " + path.join(app.getPath("userData"), "backend.log"));
+      error.message + "
+
+Log backendu: " + path.join(app.getPath("userData"), "backend.log"));
     app.quit();
   }
   app.on("activate", () => {
