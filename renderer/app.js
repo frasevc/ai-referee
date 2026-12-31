@@ -45,7 +45,9 @@ async function checkApi() {
   const status = $("apiStatus");
   try {
     const response = await fetch(API + "/health");
-    if (!response.ok) throw new Error("HTTP " + response.status);\n    const health = await response.json();\n    if (!health.api_version) throw new Error("Neznámá verze backendu");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const health = await response.json();
+    if (!health.api_version) throw new Error("Neznámá verze backendu");
     status.textContent = t("online");
     status.parentElement.classList.add("online");
   } catch {
@@ -81,7 +83,11 @@ $("analyzeBtn").addEventListener("click", async () => {
   try {
     const form = new FormData(); form.append("file", selectedFile); form.append("language", language);
     const response = await fetch(API + "/api/analyze", { method:"POST", body:form });
-    if (!response.ok) {\n      let detail = "HTTP " + response.status;\n      try { const body = await response.json(); detail = body.detail || detail; } catch {}\n      throw new Error(detail);\n    }
+    if (!response.ok) {
+      let detail = "HTTP " + response.status;
+      try { const body = await response.json(); detail = body.detail || detail; } catch {}
+      throw new Error(detail);
+    }
     const result = await response.json();
     if (!result || !result.video || !Number.isFinite(Number(result.video.width)) ||
         !Number.isFinite(Number(result.video.height)) || !Array.isArray(result.keyframes) ||
@@ -130,12 +136,21 @@ $("analyzeBtn").addEventListener("click", async () => {
     $("resultPanel").scrollIntoView({behavior:"smooth",block:"start"});
   } catch (error) {
     const detail = error?.message || t("failed");
-    alert(t("failed") + "\\n\\n" + detail);
+    alert(t("failed") + "\
+\
+" + detail);
   } finally {
     button.disabled = !selectedFile; button.querySelector("span").textContent = t("analyze");
   }
 });
-setLanguage();\nwindow.backendApi.getUrl().then(url => {\n  API = url;\n  checkApi();\n  setInterval(checkApi, 10000);\n}).catch(error => {\n  $("apiStatus").textContent = "Backend nedostupný: " + error.message;\n});
+setLanguage();
+window.backendApi.getUrl().then(url => {
+  API = url;
+  checkApi();
+  setInterval(checkApi, 10000);
+}).catch(error => {
+  $("apiStatus").textContent = "Backend nedostupný: " + error.message;
+});
 
 /* Screen capture test: live preview and user-triggered still frames only. */
 let screenStream = null;
