@@ -1,56 +1,58 @@
 # AI Referee
 
-Desktop prototype for football video review and decision support based on the IFAB Laws of the Game.
+Free, local-first Windows desktop prototype for football video review. Designed to avoid paid cloud APIs and subscriptions.
 
-## Current status: 0.1.0 – Windows desktop prototype
+## Current status: 0.2.0 – local video inspection
 
 Implemented:
-- Electron desktop application with Czech and English interface.
+- Electron desktop app with Czech and English interface.
 - Video selection, drag-and-drop and playback.
 - Local FastAPI service starts automatically with the desktop app.
-- The Windows installer bundles the API runtime; end users do not need to install Python or Node.js.
-- Installer creates Start menu and optional desktop shortcuts.
+- OpenCV inspection: video decode check, resolution, frame rate, frame count and duration.
+- Extracts up to 30 preview keyframes, sampled at two-second intervals.
+- Windows installer bundles the local API runtime; users do not need Python or Node.js.
+- No video is sent to a paid cloud AI service.
 
 Not implemented yet:
-- Actual video understanding, player/contact/ball detection or event timestamps.
-- AI decision engine and IFAB rules retrieval.
-- Multi-camera synchronisation, live screen analysis or professional VAR integration.
+- AI detection of players, ball, contact, offside, handball or fouls.
+- Automated interpretation of IFAB Laws or an AI decision/VAR intervention engine.
+- Screen/window capture, multi-camera synchronisation or live-stream analysis.
+- A validated or certified VAR system.
 
-**Important:** the current Analyze action only confirms that the video reached the backend. It does not assess the incident and must not be used to make real refereeing decisions.
+**Important:** current analysis is technical video inspection and sampled frame previews only. It does not decide whether an incident is a foul, offside, handball or penalty. Do not use it to make real refereeing decisions.
+
+## Privacy and cost
+
+Video inspection runs locally. No paid API key or subscription is required. This build does not download AI models. Future local AI models may require a first-run download and several gigabytes of disk space; model choice will depend on hardware.
 
 ## Install on Windows
 
-Download the latest successful AI-Referee-Windows-Installer artifact from the repository's GitHub Actions run, open the downloaded installer, and complete the setup. Start AI Referee from the desktop shortcut or Start menu. The local API starts and stops automatically with the app.
+Download the latest successful AI-Referee-Windows-Installer artifact from GitHub Actions, run the installer and start AI Referee. The installer currently targets 64-bit Windows.
 
-The installer is currently built for 64-bit Windows. The first launch may take a little longer while Windows checks the installer.
-
-## Build locally (development)
+## Build locally
 
 Requirements: Node.js 20+, Python 3.11+.
 
 1. Install Python dependencies: python -m pip install -r backend/requirements.txt
 2. Install Node dependencies: npm install
-3. Build the standalone API executable with PyInstaller:
-   pyinstaller --noconfirm --clean --onefile --name ai-referee-api --paths backend --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
+3. Build the standalone API executable:
+   pyinstaller --noconfirm --clean --onefile --name ai-referee-api --paths backend --hidden-import app --hidden-import app.main --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
 4. Copy dist/ai-referee-api.exe to backend/dist/ai-referee-api.exe.
 5. Run npm run dist:win.
-
-For development, npm start launches Electron and starts the API using the local Python installation.
 
 ## Project structure
 
 - electron/ – Electron main process and preload
 - renderer/ – desktop interface and video player
-- backend/app/ – FastAPI service
-- backend/launcher.py – standalone API entry point
+- backend/app/ – FastAPI service and local video inspection
 - .github/workflows/build-windows.yml – automatic Windows installer build
 
-## Development roadmap
+## Roadmap
 
-1. Stabilise upload, playback and packaged Windows startup.
-2. Add video frame extraction and clip/timecode handling.
-3. Integrate multimodal AI with explicit evidence references and uncertainty.
-4. Build versioned IFAB rules retrieval and a tested decision protocol.
-5. Validate against independently reviewed referee cases before presenting it as decision support.
+1. Local video decoding, metadata and sampled frame previews. (implemented)
+2. Screen/window capture and shared frame-inspection pipeline.
+3. Hardware detection and optional free local computer-vision models.
+4. Versioned IFAB rules corpus and evidence-linked decision protocol.
+5. Validation against independently reviewed referee cases before presenting decision support as reliable.
 
-Never place API keys in source code or commit a real .env file.
+Never put API keys or secrets in source control.
