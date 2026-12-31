@@ -83,18 +83,44 @@ $("analyzeBtn").addEventListener("click", async () => {
     const response = await fetch(API + "/api/analyze", { method:"POST", body:form });
     if (!response.ok) throw new Error("request failed");
     const result = await response.json();
-    const copy = result.report;
     $("resultContent").innerHTML = "";
-    const callout = document.createElement("div"); callout.className = "result-callout"; callout.textContent = t("demoTitle") + ". " + t("demoBody");
+    const callout = document.createElement("div"); callout.className = "result-callout";
+    callout.textContent = language === "cs"
+      ? "Technická kontrola videa dokončena. Nejde o AI verdikt ani posouzení rozhodcovské situace."
+      : "Technical video inspection completed. This is not an AI verdict or refereeing decision.";
     $("resultContent").appendChild(callout);
-    const grid = document.createElement("div"); grid.className = "result-grid";
-    for (const [heading, body] of [[t("facts"),t("factsText")],[t("rules"),t("rulesText")],[t("next"),t("nextText")]]) {
+
+    const meta = document.createElement("div"); meta.className = "result-grid";
+    const video = result.video || {};
+    const metaItems = language === "cs"
+      ? [["Rozlišení", (video.width || "—") + " × " + (video.height || "—")], ["Délka", video.duration_label || "—"], ["Snímková frekvence", (video.fps || "—") + " FPS"], ["Počet snímků", video.frame_count ?? "—"], ["Vytažené náhledy", result.sampling?.frames_extracted ?? 0]]
+      : [["Resolution", (video.width || "—") + " × " + (video.height || "—")], ["Duration", video.duration_label || "—"], ["Frame rate", (video.fps || "—") + " FPS"], ["Frame count", video.frame_count ?? "—"], ["Preview frames", result.sampling?.frames_extracted ?? 0]];
+    for (const [heading, value] of metaItems) {
       const card = document.createElement("div"); card.className = "result-card";
       const strong = document.createElement("strong"); strong.textContent = heading;
-      const p = document.createElement("p"); p.textContent = body;
-      card.append(strong,p); grid.appendChild(card);
+      const p = document.createElement("p"); p.textContent = String(value);
+      card.append(strong,p); meta.appendChild(card);
     }
-    $("resultContent").appendChild(grid);
+    $("resultContent").appendChild(meta);
+
+    const frameTitle = document.createElement("h3");
+    frameTitle.className = "frames-heading";
+    frameTitle.textContent = language === "cs" ? "Časová osa – automaticky vybrané snímky" : "Timeline – automatically sampled frames";
+    $("resultContent").appendChild(frameTitle);
+    const frames = document.createElement("div"); frames.className = "keyframe-grid";
+    for (const frame of (result.keyframes || [])) {
+      const item = document.createElement("figure"); item.className = "keyframe";
+      const img = document.createElement("img"); img.alt = "Frame at " + frame.time_seconds + " seconds";
+      img.src = "data:image/jpeg;base64," + frame.image_jpeg_base64;
+      const caption = document.createElement("figcaption"); caption.textContent = frame.time_seconds == null ? "—" : frame.time_seconds.toFixed(2) + " s";
+      item.append(img, caption); frames.appendChild(item);
+    }
+    $("resultContent").appendChild(frames);
+    const limitation = document.createElement("p"); limitation.className = "disclaimer result-limitation";
+    limitation.textContent = language === "cs"
+      ? "Co zatím aplikace neumí: nerozpoznává hráče, míč, kontakty, ofsajd ani fauly a neaplikuje Pravidla IFAB. Snímky jsou pouze technické náhledy."
+      : "Not yet supported: player, ball, contact, offside or foul detection, and IFAB rule interpretation. Frames are technical previews only.";
+    $("resultContent").appendChild(limitation);
     $("resultPanel").classList.remove("hidden");
     $("resultPanel").scrollIntoView({behavior:"smooth",block:"start"});
   } catch (error) {
