@@ -2,7 +2,7 @@
 
 Free, local-first Windows desktop prototype for football video review. Designed to avoid paid cloud APIs and subscriptions.
 
-## Current status: 0.2.0 – local video inspection
+## Current status: 0.2.0 – local video inspection (development branch build test)
 
 Implemented:
 - Electron desktop app with Czech and English interface.
