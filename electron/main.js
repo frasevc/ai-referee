@@ -31,7 +31,7 @@ async function startBackend() {
   if (app.isPackaged) {
     const executable = path.join(process.resourcesPath, "backend", "ai-referee-api.exe");
     if (!fs.existsSync(executable)) throw new Error("Chybí součást backendu: " + executable);
-    backendProcess = spawn(executable, [], {
+    backendProcess = spawn(executable, ["--port", String(port)], {
       cwd: path.dirname(executable), windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, AI_REFEREE_PORT: String(port) }
     });
