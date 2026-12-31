@@ -1,5 +1,6 @@
 from app.main import app
-import os\nimport uvicorn
+import os
+import uvicorn
 
 
 if __name__ == "__main__":
