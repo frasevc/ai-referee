@@ -26,7 +26,8 @@ async function startBackend() {
   const port = await allocateBackendPort();
   API_URL = `http://127.0.0.1:${port}`;
   const logPath = path.join(app.getPath("userData"), "backend.log");
-  backendLog = fs.createWriteStream(logPath, { flags: "a" });
+  backendLog = fs.createWriteStream(logPath, { flags: "w" });
+  backendLog.write(`AI Referee desktop 0.2.4 startup\\nPackaged: ${app.isPackaged}\\nBackend URL: ${API_URL}\\nStarted: ${new Date().toISOString()}\\n`);
 
   if (app.isPackaged) {
     const executable = path.join(process.resourcesPath, "backend", "ai-referee-api.exe");
@@ -45,6 +46,7 @@ async function startBackend() {
     });
   }
 
+  backendProcess.on("spawn", () => backendLog?.write("Backend process spawned successfully.\\n"));
   backendProcess.stdout?.pipe(backendLog, { end: false });
   backendProcess.stderr?.pipe(backendLog, { end: false });
   backendProcess.on("error", error => backendLog?.write("\nBackend process error: " + error.message + "\n"));
@@ -65,7 +67,7 @@ async function waitForBackend(timeoutMs = 30000) {
       const response = await fetch(API_URL + "/health", { signal: AbortSignal.timeout(1000) });
       if (response.ok) {
         const health = await response.json();
-        if (health.status === "ok" && health.mode === "local-video-inspection" && health.api_version === "0.2.3") return;
+        if (health.status === "ok" && health.mode === "local-video-inspection" && health.api_version === "0.2.4") return;
         throw new Error("Backend version mismatch: " + (health.api_version || "unknown"));
       }
     } catch {}
