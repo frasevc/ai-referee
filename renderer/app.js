@@ -136,9 +136,7 @@ $("analyzeBtn").addEventListener("click", async () => {
     $("resultPanel").scrollIntoView({behavior:"smooth",block:"start"});
   } catch (error) {
     const detail = error?.message || t("failed");
-    alert(t("failed") + "\
-\
-" + detail);
+    alert(t("failed") + "\n\n" + detail);
   } finally {
     button.disabled = !selectedFile; button.querySelector("span").textContent = t("analyze");
   }
