@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from app.vision import POSE_NAMES, _assign_teams, _pose_bbox, update_player_tracks
+from app.vision import POSE_CONNECTIONS, POSE_NAMES, _assign_teams, _pose_bbox, update_player_tracks
 
 
 class VisionPipelineTests(unittest.TestCase):
@@ -10,6 +10,8 @@ class VisionPipelineTests(unittest.TestCase):
         self.assertEqual(len(POSE_NAMES), 33)
         self.assertIn("left_wrist", POSE_NAMES)
         self.assertIn("right_ankle", POSE_NAMES)
+        self.assertIn((11, 13), POSE_CONNECTIONS)
+        self.assertIn((25, 27), POSE_CONNECTIONS)
 
     def test_pose_bbox_uses_visible_landmarks(self):
         points = [

@@ -7,7 +7,7 @@ import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from .vision import analyze_frame, update_player_tracks, vision_status
+from .vision import POSE_CONNECTIONS, analyze_frame, update_player_tracks, vision_status
 
 BUILD_ID = "0.4.0-build-1"
 app = FastAPI(title="AI Referee API", version="0.4.0")
@@ -156,10 +156,17 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
                     cv2.rectangle(preview, (x1, y1), (x2, y2), team_color, 2)
                     cv2.putText(preview, f'#{player.get("track_id", "?")} {player["team"]}',
                                 (x1, max(16, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.42, team_color, 1, cv2.LINE_AA)
-                    for point in player["keypoints"]:
+                    keypoints = player["keypoints"]
+                    for start_index, end_index in POSE_CONNECTIONS:
+                        start_point, end_point = keypoints[start_index], keypoints[end_index]
+                        if start_point["visibility"] >= 0.35 and end_point["visibility"] >= 0.35:
+                            start_xy = (int(start_point["x"] * sx), int(start_point["y"] * sy))
+                            end_xy = (int(end_point["x"] * sx), int(end_point["y"] * sy))
+                            cv2.line(preview, start_xy, end_xy, (40, 240, 240), 2, cv2.LINE_AA)
+                    for point in keypoints:
                         if point["visibility"] >= 0.35:
                             px, py = int(point["x"] * sx), int(point["y"] * sy)
-                            cv2.circle(preview, (px, py), 2, (40, 240, 240), -1)
+                            cv2.circle(preview, (px, py), 3, (20, 255, 255), -1)
                 encoded_ok, encoded = cv2.imencode(
                     ".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 82]
                 )
