@@ -9,8 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .vision import detect_people_and_ball, model_status
 
-BUILD_ID = "0.3.0-build-1"
-app = FastAPI(title="AI Referee API", version="0.3.0")
+BUILD_ID = "0.4.0-build-1"
+app = FastAPI(title="AI Referee API", version="0.4.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["null", "file://", "http://localhost", "http://127.0.0.1"],

@@ -1,6 +1,6 @@
 {
   "name": "ai-referee",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Desktop football video analysis prototype",
   "main": "electron/main.js",
@@ -26,7 +26,7 @@
     ],
     "extraResources": [
       {
-        "from": "backend/dist/ai-referee-api-0.3.0-build1.exe",
+        "from": "backend/dist/ai-referee-api-0.4.0-build1.exe",
         "to": "backend/ai-referee-api.exe"
       }
     ],
