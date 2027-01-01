@@ -118,12 +118,15 @@ $("analyzeBtn").addEventListener("click", async () => {
     const visionCard = document.createElement("div"); visionCard.className = "result-card";
     visionCard.style.marginTop = "12px";
     const visionHeading = document.createElement("strong");
-    visionHeading.textContent = language === "cs" ? "Lokální počítačové vidění – osoby a míč" : "Local computer vision – people and ball";
+    visionHeading.textContent = language === "cs" ? "Lokální počítačové vidění – hráči, míč, části těla a týmy" : "Local computer vision – players, ball, body parts and teams";
     const visionText = document.createElement("p");
     const counts = vision.detections || {};
+    const allPlayers = (result.keyframes || []).flatMap(frame => frame.players || []);
+    const teamACount = allPlayers.filter(player => player.team === "team_a").length;
+    const teamBCount = allPlayers.filter(player => player.team === "team_b").length;
     visionText.textContent = language === "cs"
-      ? "Analyzované snímky: " + (vision.frames_analyzed || 0) + " · detekce osob: " + (counts.person || 0) + " · detekce míče: " + (counts.sports_ball || 0) + (vision.error ? " · Model: " + vision.error : "")
-      : "Frames analyzed: " + (vision.frames_analyzed || 0) + " · person detections: " + (counts.person || 0) + " · ball detections: " + (counts.sports_ball || 0) + (vision.error ? " · Model: " + vision.error : "");
+      ? "Analyzované snímky: " + (vision.frames_analyzed || 0) + " · detekce osob: " + (counts.person || 0) + " · míč: " + (counts.sports_ball || 0) + " · odhady postavy: " + (vision.players_detected_total || 0) + " · tým A/B: " + teamACount + "/" + teamBCount + (vision.error ? " · Chyba modelu: " + vision.error : "")
+      : "Frames analyzed: " + (vision.frames_analyzed || 0) + " · person detections: " + (counts.person || 0) + " · ball: " + (counts.sports_ball || 0) + " · pose estimates: " + (vision.players_detected_total || 0) + " · team A/B: " + teamACount + "/" + teamBCount + (vision.error ? " · Model error: " + vision.error : "");
     visionCard.append(visionHeading, visionText);
     $("resultContent").appendChild(visionCard);
 
@@ -138,17 +141,20 @@ $("analyzeBtn").addEventListener("click", async () => {
       img.src = "data:image/jpeg;base64," + frame.image_jpeg_base64;
       const caption = document.createElement("figcaption");
       const countsForFrame = (frame.detections || []).reduce((acc, item) => { acc[item.label] = (acc[item.label] || 0) + 1; return acc; }, {});
+      const framePlayers = frame.players || [];
+      const frameA = framePlayers.filter(player => player.team === "team_a").length;
+      const frameB = framePlayers.filter(player => player.team === "team_b").length;
       const detectionLabel = language === "cs"
-        ? " · osoby " + (countsForFrame.person || 0) + " · míč " + (countsForFrame.sports_ball || 0)
-        : " · people " + (countsForFrame.person || 0) + " · ball " + (countsForFrame.sports_ball || 0);
+        ? " · osoby " + (countsForFrame.person || 0) + " · míč " + (countsForFrame.sports_ball || 0) + " · postavy " + framePlayers.length + " · A/B " + frameA + "/" + frameB
+        : " · people " + (countsForFrame.person || 0) + " · ball " + (countsForFrame.sports_ball || 0) + " · poses " + framePlayers.length + " · A/B " + frameA + "/" + frameB;
       caption.textContent = (frame.time_seconds == null ? "—" : frame.time_seconds.toFixed(2) + " s") + detectionLabel;
       item.append(img, caption); frames.appendChild(item);
     }
     $("resultContent").appendChild(frames);
     const limitation = document.createElement("p"); limitation.className = "disclaimer result-limitation";
     limitation.textContent = language === "cs"
-      ? "Důležité: model zatím rozpoznává pouze obecné osoby a objekty podobné míči. Neidentifikuje faul, pokutový kop, ofsajd ani hru rukou a nevydává verdikt podle IFAB. Barevné rámečky nejsou důkazem přestupku."
-      : "Important: the model currently detects generic people and ball-like objects only. It does not identify fouls, penalties, offside or handball and does not issue IFAB verdicts. Detection boxes are not proof of an offence.";
+      ? "Omezení: odhad částí těla a rozdělení týmů podle barvy dresů může selhat u malých, zakrytých nebo vzdálených hráčů, podobných dresů či špatného osvětlení. Sledovací ID se mohou při zakrytí změnit. Tato funkce zatím nerozhoduje o faulu, penaltě, ofsajdu ani ruce a nevydává verdikt podle IFAB."
+      : "Limitations: body landmarks and jersey-color team grouping can fail for small, occluded or distant players, similar kits or poor lighting. Tracking IDs may change after occlusion. This feature does not yet decide fouls, penalties, offside or handball and does not issue IFAB verdicts.";
     $("resultContent").appendChild(limitation);
     $("resultPanel").classList.remove("hidden");
     $("resultPanel").scrollIntoView({behavior:"smooth",block:"start"});
