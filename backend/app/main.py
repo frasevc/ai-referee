@@ -224,7 +224,7 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
                 "frames_analyzed": vision_frames,
                 "detections": detection_totals,
                 "players_detected_total": total_players,
-                "pose_model": "MediaPipe Pose Landmarker Lite",
+                "pose_model": "MediaPipe Pose Landmarker Full",
                 "team_classification": "jersey-color clustering (team_a/team_b/unknown)",
                 "tracking": "sampled-frame IoU/center-distance tracker",
                 "error": vision_error,

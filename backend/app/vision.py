@@ -195,9 +195,9 @@ def detect_people_and_ball(frame: np.ndarray, confidence_threshold: float = 0.25
 
 # MediaPipe Pose Landmarker Lite (Apache-2.0). The task bundle is downloaded
 # separately on first use and cached beside the YOLOX model.
-POSE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
-POSE_MODEL_FILENAME = "pose_landmarker_lite.task"
-POSE_MODEL_SHA256 = "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+POSE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+POSE_MODEL_FILENAME = "pose_landmarker_full.task"
+POSE_MODEL_SHA256 = "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
 _pose_landmarker = None
 _pose_error: str | None = None
 _pose_lock = threading.Lock()
