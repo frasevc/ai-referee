@@ -25,17 +25,19 @@ jobs:
       - name: Build standalone Python API
         shell: pwsh
         run: |
+          Remove-Item -Recurse -Force dist, build, backend/dist -ErrorAction SilentlyContinue
+          Remove-Item -Force ai-referee-api.spec -ErrorAction SilentlyContinue
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt pyinstaller
           $env:PYTHONPATH = "backend"
           python -m unittest discover -s backend/tests -v
-          pyinstaller --noconfirm --clean --onefile --name ai-referee-api --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
+          pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.2.7-build1 --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
           New-Item -ItemType Directory -Force -Path backend/dist | Out-Null
-          Copy-Item dist/ai-referee-api.exe backend/dist/ai-referee-api.exe
+          Copy-Item dist/ai-referee-api-0.2.7-build1.exe backend/dist/ai-referee-api-0.2.7-build1.exe
       - name: Smoke-test packaged backend from clean working directory
         shell: pwsh
         run: |
-          $exe = (Resolve-Path "backend/dist/ai-referee-api.exe").Path
+          $exe = (Resolve-Path "backend/dist/ai-referee-api-0.2.7-build1.exe").Path
           $testDir = Join-Path $env:RUNNER_TEMP "ai-referee-clean-start"
           New-Item -ItemType Directory -Force -Path $testDir | Out-Null
           Push-Location $testDir
@@ -48,11 +50,11 @@ jobs:
                   if ($process.HasExited) { throw "Packaged backend exited early on port $port with code $($process.ExitCode)." }
                   try {
                     $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2
-                    if ($response.status -eq "ok" -and $response.api_version -eq "0.2.6") { $healthy = $true; break }
+                    if ($response.status -eq "ok" -and $response.api_version -eq "0.2.7" -and $response.build_id -eq "0.2.7-build-1") { $healthy = $true; break }
                   } catch {}
                   Start-Sleep -Seconds 1
                 }
-                if (-not $healthy) { throw "Packaged backend did not return a healthy 0.2.6 response on requested port $port." }
+                if (-not $healthy) { throw "Packaged backend did not return a healthy 0.2.7 build-1 response on requested port $port." }
               } finally {
                 if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
               }
