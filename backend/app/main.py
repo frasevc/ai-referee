@@ -7,6 +7,8 @@ import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
+from .vision import detect_people_and_ball, model_status
+
 app = FastAPI(title="AI Referee API", version="0.2.5")
 app.add_middleware(
     CORSMiddleware,
@@ -29,6 +31,8 @@ async def health():
         "video_inspection": True,
         "ai_engine_connected": False,
         "decision_engine_connected": False,
+        "object_detection_model": model_status(),
+        "incident_detection_connected": False,
     }
 
 
@@ -74,6 +78,9 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
         decoded_frames = 0
         next_sample_time = 0.0
         first_frame = None
+        vision_frames = 0
+        vision_error = None
+        detection_totals = {"person": 0, "sports_ball": 0}
         while True:
             ok, frame = capture.read()
             if not ok:
@@ -92,18 +99,41 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
                 should_sample = (decoded_frames - 1) % stride == 0 and len(keyframes) < MAX_KEYFRAMES
 
             if should_sample and len(keyframes) < MAX_KEYFRAMES:
+                detections = []
+                if vision_error is None:
+                    try:
+                        detections = detect_people_and_ball(frame)
+                        vision_frames += 1
+                        for detection in detections:
+                            detection_totals[detection["label"]] += 1
+                    except Exception as exc:
+                        # Keep video inspection available if first-run model download fails.
+                        vision_error = f"{type(exc).__name__}: {exc}"
+
                 frame_height, frame_width = frame.shape[:2]
-                preview_width = min(640, frame_width)
+                preview_width = min(960, frame_width)
                 preview_height = max(1, int(frame_height * preview_width / frame_width))
                 preview = cv2.resize(frame, (preview_width, preview_height))
+                sx = preview_width / frame_width
+                sy = preview_height / frame_height
+                for detection in detections:
+                    box = detection["bbox"]
+                    x1, y1 = int(box["x"] * sx), int(box["y"] * sy)
+                    x2, y2 = int((box["x"] + box["width"]) * sx), int((box["y"] + box["height"]) * sy)
+                    color = (90, 235, 110) if detection["label"] == "person" else (40, 190, 255)
+                    cv2.rectangle(preview, (x1, y1), x2, color, 2)
+                    label = f'{detection["label"]} {detection["confidence"]:.2f}'
+                    cv2.putText(preview, label, (x1, max(16, y1 - 5)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
                 encoded_ok, encoded = cv2.imencode(
-                    ".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 78]
+                    ".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 82]
                 )
                 if encoded_ok:
                     keyframes.append({
                         "time_seconds": round(current_time, 2) if current_time is not None else None,
                         "frame_number": decoded_frames - 1,
                         "image_jpeg_base64": base64.b64encode(encoded.tobytes()).decode("ascii"),
+                        "detections": detections,
                     })
                 if fps > 0:
                     next_sample_time += SAMPLE_INTERVAL_SECONDS
@@ -145,11 +175,30 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
                 "max_frames": MAX_KEYFRAMES,
             },
             "keyframes": keyframes,
-            "ai_engine_connected": False,
+            "object_detection": {
+                "status": "available" if vision_frames else "unavailable",
+                "model": model_status(),
+                "frames_analyzed": vision_frames,
+                "detections": detection_totals,
+                "error": vision_error,
+            },
+            "incident_analysis": {
+                "status": "not_implemented",
+                "fouls_and_penalties": "not_assessed",
+                "offside": "not_assessed",
+                "handball": "not_assessed",
+                "explanation": (
+                    "Object boxes are visual evidence only. They are not sufficient to "
+                    "establish contact, deliberate action, offside position at the exact "
+                    "pass moment, handball criteria or an IFAB/VAR decision."
+                ),
+            },
+            "ai_engine_connected": bool(vision_frames),
             "decision_engine_connected": False,
             "notice": (
-                "Technical video inspection only. No player, ball, contact, offside or "
-                "foul detection and no IFAB verdict have been performed."
+                "The local vision model detects generic people and sports-ball objects "
+                "on sampled frames. It does not identify football incidents or make "
+                "IFAB decisions."
             ),
         }
     finally:
