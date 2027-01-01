@@ -28,10 +28,10 @@ async function startBackend() {
   API_URL = `http://127.0.0.1:${port}`;
   const logPath = path.join(app.getPath("userData"), "backend.log");
   backendLog = fs.createWriteStream(logPath, { flags: "w" });
-  backendLog.write(`AI Referee desktop 0.2.7 startup\\nPackaged: ${app.isPackaged}\\nBackend URL: ${API_URL}\\nStarted: ${new Date().toISOString()}\\n`);
+  backendLog.write(`AI Referee desktop 0.2.8 startup\\nPackaged: ${app.isPackaged}\\nBackend URL: ${API_URL}\\nStarted: ${new Date().toISOString()}\\n`);
 
   if (app.isPackaged) {
-    const executable = path.join(process.resourcesPath, "backend", "ai-referee-api-0.2.7-build1.exe");
+    const executable = path.join(process.resourcesPath, "backend", "ai-referee-api.exe");
     backendLog.write("Backend executable: " + executable + "\\n");
     if (!fs.existsSync(executable)) throw new Error("Chybí součást backendu: " + executable);
     backendProcess = spawn(executable, ["--port", String(port)], {
