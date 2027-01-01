@@ -9,8 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .vision import detect_people_and_ball, model_status
 
-BUILD_ID = "0.2.7-build-1"
-app = FastAPI(title="AI Referee API", version="0.2.7")
+BUILD_ID = "0.3.0-build-1"
+app = FastAPI(title="AI Referee API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["null", "file://", "http://localhost", "http://127.0.0.1"],
@@ -36,6 +36,19 @@ async def health():
         "object_detection_model": model_status(),
         "incident_detection_connected": False,
     }
+
+
+@app.get("/health/vision")
+async def vision_health():
+    """Load the packaged ONNX model and execute one real inference pass."""
+    import numpy as np
+    from .vision import detect_people_and_ball
+    try:
+        detections = detect_people_and_ball(np.zeros((640, 640, 3), dtype=np.uint8))
+        return {"status": "ok", "model_loaded": True, "inference": True,
+                "detections": len(detections), "build_id": BUILD_ID}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Vision model check failed: {type(exc).__name__}: {exc}") from exc
 
 
 @app.post("/api/analyze")
