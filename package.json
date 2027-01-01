@@ -1,6 +1,6 @@
 {
   "name": "ai-referee",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "Desktop football video analysis prototype",
   "main": "electron/main.js",
