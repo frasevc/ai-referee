@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -125,3 +125,13 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish single EXE as a GitHub Release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.4.0-windows-download
+          target_commitish: feature/incident-detection-engine
+          name: AI Referee 0.4.0 – Windows installer
+          body: Standalone Windows x64 installer. Download the single .exe asset below.
+          draft: false
+          prerelease: true
+          files: dist/AI Referee Setup 0.4.0.exe
