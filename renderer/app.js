@@ -13,9 +13,9 @@ const translations = {
     footer:"Rozhodovací podpora, nikoli náhrada rozhodčího.",checking:"Kontroluji backend…",online:"Backend dostupný",offline:"Backend nedostupný",working:"Připravuji demo analýzu…",
     empty:"Nejdříve vyber video.",fileError:"Tento typ souboru není podporován.",tooLarge:"Soubor je větší než 200 MB.",failed:"Analýza se nepodařila. Zkontroluj, zda běží backend.",
     demoTitle:"Demonstrační výstup – bez skutečného vyhodnocení videa",demoBody:"Backend přijal videosoubor, ale AI rozhodovací jádro zatím není připojeno. Tento výstup neobsahuje posouzení konkrétní situace.",
-    facts:"Zjištěná fakta",factsText:"V této verzi nebyla provedena automatická detekce hráčů, kontaktů, míče ani časování událostí.",
-    rules:"Pravidlové posouzení",rulesText:"Pro skutečný verdikt je nutné analyzovat obrazové důkazy a aplikovat relevantní ustanovení aktuálních Pravidel fotbalu IFAB.",
-    next:"Další krok",nextText:"Napojit multimodální AI analýzu, extrakci snímků a verzovanou databázi pravidel IFAB."
+    facts:"Zjištěná obrazová fakta",factsText:"Lokální model označuje osoby a objekty podobné fotbalovému míči ve vybraných snímcích.",
+    rules:"Rozhodnutí podle IFAB",rulesText:"Fauly, pokutové kopy, ofsajd a hru rukou tato vývojová verze ještě nevyhodnocuje.",
+    next:"Omezení analýzy",nextText:"Samotná detekce objektů nedokazuje kontakt, úmysl, okamžik přihrávky ani porušení pravidel."
   },
   en: {
     eyebrow:"VIDEO ANALYSIS · PROTOTYPE 0.1",headline:"Decisions grounded in evidence.",subhead:"Upload a football clip, review it and prepare evidence for analysis under the IFAB Laws of the Game.",
@@ -26,9 +26,9 @@ const translations = {
     footer:"Decision support, not a replacement for the referee.",checking:"Checking backend…",online:"Backend online",offline:"Backend unavailable",working:"Preparing demo analysis…",
     empty:"Select a video first.",fileError:"This file type is not supported.",tooLarge:"The file exceeds 200 MB.",failed:"Analysis failed. Check whether the backend is running.",
     demoTitle:"Demonstration output – video not actually assessed",demoBody:"The backend received the video file, but the AI decision engine is not connected yet. This output does not assess the incident shown.",
-    facts:"Observed facts",factsText:"This version has not performed automatic player, contact, ball or event-timing detection.",
-    rules:"Laws assessment",rulesText:"A real verdict requires analysis of the visual evidence and application of the relevant provisions of the current IFAB Laws of the Game.",
-    next:"Next step",nextText:"Connect multimodal AI analysis, frame extraction and a versioned IFAB rules database."
+    facts:"Detected visual evidence",factsText:"The local model marks people and objects resembling a football in selected frames.",
+    rules:"IFAB decision",rulesText:"This development build does not yet assess fouls, penalties, offside or handball.",
+    next:"Analysis limits",nextText:"Object detection alone cannot prove contact, intent, the exact pass moment or a breach of the Laws."
   }
 };
 
@@ -114,6 +114,19 @@ $("analyzeBtn").addEventListener("click", async () => {
     }
     $("resultContent").appendChild(meta);
 
+    const vision = result.object_detection || {};
+    const visionCard = document.createElement("div"); visionCard.className = "result-card";
+    visionCard.style.marginTop = "12px";
+    const visionHeading = document.createElement("strong");
+    visionHeading.textContent = language === "cs" ? "Lokální počítačové vidění – osoby a míč" : "Local computer vision – people and ball";
+    const visionText = document.createElement("p");
+    const counts = vision.detections || {};
+    visionText.textContent = language === "cs"
+      ? "Analyzované snímky: " + (vision.frames_analyzed || 0) + " · detekce osob: " + (counts.person || 0) + " · detekce míče: " + (counts.sports_ball || 0) + (vision.error ? " · Model: " + vision.error : "")
+      : "Frames analyzed: " + (vision.frames_analyzed || 0) + " · person detections: " + (counts.person || 0) + " · ball detections: " + (counts.sports_ball || 0) + (vision.error ? " · Model: " + vision.error : "");
+    visionCard.append(visionHeading, visionText);
+    $("resultContent").appendChild(visionCard);
+
     const frameTitle = document.createElement("h3");
     frameTitle.className = "frames-heading";
     frameTitle.textContent = language === "cs" ? "Časová osa – automaticky vybrané snímky" : "Timeline – automatically sampled frames";
@@ -123,14 +136,19 @@ $("analyzeBtn").addEventListener("click", async () => {
       const item = document.createElement("figure"); item.className = "keyframe";
       const img = document.createElement("img"); img.alt = "Frame at " + frame.time_seconds + " seconds";
       img.src = "data:image/jpeg;base64," + frame.image_jpeg_base64;
-      const caption = document.createElement("figcaption"); caption.textContent = frame.time_seconds == null ? "—" : frame.time_seconds.toFixed(2) + " s";
+      const caption = document.createElement("figcaption");
+      const countsForFrame = (frame.detections || []).reduce((acc, item) => { acc[item.label] = (acc[item.label] || 0) + 1; return acc; }, {});
+      const detectionLabel = language === "cs"
+        ? " · osoby " + (countsForFrame.person || 0) + " · míč " + (countsForFrame.sports_ball || 0)
+        : " · people " + (countsForFrame.person || 0) + " · ball " + (countsForFrame.sports_ball || 0);
+      caption.textContent = (frame.time_seconds == null ? "—" : frame.time_seconds.toFixed(2) + " s") + detectionLabel;
       item.append(img, caption); frames.appendChild(item);
     }
     $("resultContent").appendChild(frames);
     const limitation = document.createElement("p"); limitation.className = "disclaimer result-limitation";
     limitation.textContent = language === "cs"
-      ? "Co zatím aplikace neumí: nerozpoznává hráče, míč, kontakty, ofsajd ani fauly a neaplikuje Pravidla IFAB. Snímky jsou pouze technické náhledy."
-      : "Not yet supported: player, ball, contact, offside or foul detection, and IFAB rule interpretation. Frames are technical previews only.";
+      ? "Důležité: model zatím rozpoznává pouze obecné osoby a objekty podobné míči. Neidentifikuje faul, pokutový kop, ofsajd ani hru rukou a nevydává verdikt podle IFAB. Barevné rámečky nejsou důkazem přestupku."
+      : "Important: the model currently detects generic people and ball-like objects only. It does not identify fouls, penalties, offside or handball and does not issue IFAB verdicts. Detection boxes are not proof of an offence.";
     $("resultContent").appendChild(limitation);
     $("resultPanel").classList.remove("hidden");
     $("resultPanel").scrollIntoView({behavior:"smooth",block:"start"});
