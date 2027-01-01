@@ -66,6 +66,27 @@ jobs:
         run: npm install
       - name: Build Windows installer
         run: npm run dist:win
+      - name: Smoke-test backend inside final Electron package
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist/win-unpacked/resources/backend/ai-referee-api.exe").Path
+          $port = 18767
+          $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
+          try {
+            $healthy = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($process.HasExited) { throw "Electron-packaged backend exited early with code $($process.ExitCode)." }
+              try {
+                $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2
+                Write-Host ("Electron-packaged backend health: " + ($response | ConvertTo-Json -Compress))
+                if ($response.status -eq "ok" -and $response.api_version -eq "0.2.7" -and $response.build_id -eq "0.2.7-build-1") { $healthy = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $healthy) { throw "The backend bundled at dist/win-unpacked/resources/backend/ai-referee-api.exe is not the expected 0.2.7-build-1 binary." }
+          } finally {
+            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
