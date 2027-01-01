@@ -131,6 +131,26 @@ jobs:
           } finally {
             if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
           }
+      - name: Verify ONNX inference in final Electron package
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist/win-unpacked/resources/backend/ai-referee-api.exe").Path
+          $port = 18769
+          $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($process.HasExited) { throw "Final packaged backend exited before model test." }
+              try {
+                $v = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health/vision" -TimeoutSec 5
+                if ($v.status -eq "ok" -and $v.model_loaded -eq $true -and $v.inference -eq $true -and $v.build_id -eq "0.3.0-build-1") { $ok = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ok) { throw "Final Electron package failed ONNX inference test." }
+          } finally {
+            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
