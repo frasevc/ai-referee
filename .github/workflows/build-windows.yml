@@ -31,6 +31,10 @@ jobs:
           python -m pip install -r backend/requirements.txt pyinstaller
           $env:PYTHONPATH = "backend"
           python -m unittest discover -s backend/tests -v
+          # Exercise a real model download + ONNX load + forward pass from a
+          # Unicode path, reproducing Windows users whose profile contains accents.
+          $env:AI_REFEREE_MODEL_DIR = Join-Path $env:RUNNER_TEMP "AI Referee – František\models"
+          python -c "import numpy as np; from app.vision import detect_people_and_ball, model_path; p=model_path(); detections=detect_people_and_ball(np.zeros((640,640,3), dtype=np.uint8)); print('ONNX model loaded from Unicode path:', p, 'detections:', len(detections))"
           pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.2.7-build1 --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
           New-Item -ItemType Directory -Force -Path backend/dist | Out-Null
           Copy-Item dist/ai-referee-api-0.2.7-build1.exe backend/dist/ai-referee-api-0.2.7-build1.exe
