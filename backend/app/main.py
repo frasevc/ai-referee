@@ -97,6 +97,8 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
         vision_error = None
         players = []
         detection_totals = {"person": 0, "sports_ball": 0}
+        tracker = {"tracks": {}, "next_id": 1, "frame_index": 0}
+        total_players = 0
         while True:
             ok, frame = capture.read()
             if not ok:
@@ -211,7 +213,7 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
             "keyframes": keyframes,
             "object_detection": {
                 "status": "available" if vision_frames else "unavailable",
-                "model": model_status(),
+                "model": vision_status(),
                 "frames_analyzed": vision_frames,
                 "detections": detection_totals,
                 "players_detected_total": total_players,
