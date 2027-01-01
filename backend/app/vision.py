@@ -89,7 +89,19 @@ def _load_net():
             return _net
         try:
             path = _ensure_model()
-            _net = cv2.dnn.readNetFromONNX(str(path))
+            # pathlib reads Unicode Windows paths correctly. OpenCV's filename
+            # overload can fail on Windows when the user profile contains non-ASCII
+            # characters (for example "František"). Pass the model bytes instead.
+            model_bytes = path.read_bytes()
+            if len(model_bytes) < 100_000:
+                raise RuntimeError(
+                    f"Model file is incomplete ({len(model_bytes)} bytes): {path.name}"
+                )
+            if model_bytes.startswith((b"version https://git-lfs", b"<!DOCTYPE html", b"<html")):
+                raise RuntimeError(
+                    "Downloaded model is not an ONNX binary (Git LFS pointer or HTML response)."
+                )
+            _net = cv2.dnn.readNetFromONNX(model_bytes)
             _net.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
             _net.setPreferableTarget(cv2.dnn.DNN_TARGET_CPU)
             _model_error = None
