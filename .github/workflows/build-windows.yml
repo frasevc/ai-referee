@@ -40,7 +40,7 @@ jobs:
         run: |
           Remove-Item -Recurse -Force dist, build, backend/dist -ErrorAction SilentlyContinue
           Remove-Item -Force ai-referee-api.spec -ErrorAction SilentlyContinue
-          pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.4.0-build1 --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all mediapipe --collect-all absl --collect-all flatbuffers --collect-all google.protobuf --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
+          pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.4.0-build1 --paths backend --hidden-import app --hidden-import app.main --hidden-import mediapipe.tasks.c --collect-submodules app --collect-all mediapipe --collect-all absl --collect-all flatbuffers --collect-all google.protobuf --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
           New-Item -ItemType Directory -Force -Path backend/dist | Out-Null
           Copy-Item dist/ai-referee-api-0.4.0-build1.exe backend/dist/ai-referee-api-0.4.0-build1.exe
       - name: Smoke-test frozen backend and vision from clean directory

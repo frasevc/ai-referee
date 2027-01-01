@@ -253,7 +253,7 @@ def _get_pose_landmarker():
             from mediapipe.tasks import python as mp_python
             from mediapipe.tasks.python import vision as mp_vision
             options = mp_vision.PoseLandmarkerOptions(
-                base_options=mp_python.BaseOptions(model_asset_path=str(_ensure_pose_model())),
+                base_options=mp_python.BaseOptions(model_asset_buffer=_ensure_pose_model().read_bytes()),
                 running_mode=mp_vision.RunningMode.IMAGE,
                 num_poses=20,
                 min_pose_detection_confidence=0.35,
@@ -344,9 +344,11 @@ def _assign_teams(players: list[dict[str, Any]]) -> None:
         hue_means.append(float(np.median(hues)) if hues else 999.0)
     order = sorted((0, 1), key=lambda c: hue_means[c])
     cluster_names = {order[0]: "team_a", order[1]: "team_b"}
+    separation = float(np.linalg.norm(centers[0] - centers[1]))
     for i, player in enumerate(colored):
         player["team"] = cluster_names[int(labels[i])]
-        player["team_confidence"] = round(min(0.95, 0.55 + float(np.linalg.norm(lab[i] - centers[int(labels[i])])) / 80), 2)
+        within_cluster_distance = float(np.linalg.norm(lab[i] - centers[int(labels[i])]))
+        player["team_confidence"] = round(max(0.5, min(0.95, 0.55 + separation / 100 - within_cluster_distance / 200)), 2)
 
 
 def analyze_frame(frame: np.ndarray) -> dict[str, Any]:
