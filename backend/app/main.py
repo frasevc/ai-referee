@@ -7,7 +7,7 @@ import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from .vision import detect_people_and_ball, model_status
+from .vision import analyze_frame, update_player_tracks, vision_status
 
 BUILD_ID = "0.4.0-build-1"
 app = FastAPI(title="AI Referee API", version="0.4.0")
@@ -33,20 +33,20 @@ async def health():
         "video_inspection": True,
         "ai_engine_connected": False,
         "decision_engine_connected": False,
-        "object_detection_model": model_status(),
+        "object_detection_model": vision_status(),
         "incident_detection_connected": False,
     }
 
 
 @app.get("/health/vision")
 async def vision_health():
-    """Load the packaged ONNX model and execute one real inference pass."""
+    """Load both local models and execute real object + pose inference."""
     import numpy as np
-    from .vision import detect_people_and_ball
     try:
-        detections = detect_people_and_ball(np.zeros((640, 640, 3), dtype=np.uint8))
-        return {"status": "ok", "model_loaded": True, "inference": True,
-                "detections": len(detections), "build_id": BUILD_ID}
+        result = analyze_frame(np.zeros((640, 640, 3), dtype=np.uint8))
+        return {"status": "ok", "model_loaded": True, "pose_model_loaded": result["pose_model_loaded"],
+                "inference": True, "detections": len(result["detections"]),
+                "poses": len(result["players"]), "build_id": BUILD_ID}
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Vision model check failed: {type(exc).__name__}: {exc}") from exc
 
@@ -116,9 +116,14 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
 
             if should_sample and len(keyframes) < MAX_KEYFRAMES:
                 detections = []
+                players = []
                 if vision_error is None:
                     try:
-                        detections = detect_people_and_ball(frame)
+                        frame_analysis = analyze_frame(frame)
+                        detections = frame_analysis["detections"]
+                        players = frame_analysis["players"]
+                        update_player_tracks(players, tracker, frame.shape)
+                        total_players += len(players)
                         vision_frames += 1
                         for detection in detections:
                             detection_totals[detection["label"]] += 1
@@ -141,6 +146,18 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
                     label = f'{detection["label"]} {detection["confidence"]:.2f}'
                     cv2.putText(preview, label, (x1, max(16, y1 - 5)),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
+                for player in players:
+                    pb = player["bbox"]
+                    x1, y1 = int(pb["x"] * sx), int(pb["y"] * sy)
+                    x2, y2 = int((pb["x"] + pb["width"]) * sx), int((pb["y"] + pb["height"]) * sy)
+                    team_color = (255, 170, 50) if player["team"] == "team_a" else ((180, 80, 230) if player["team"] == "team_b" else (170, 170, 170))
+                    cv2.rectangle(preview, (x1, y1), (x2, y2), team_color, 2)
+                    cv2.putText(preview, f'#{player.get("track_id", "?")} {player["team"]}',
+                                (x1, max(16, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.42, team_color, 1, cv2.LINE_AA)
+                    for point in player["keypoints"]:
+                        if point["visibility"] >= 0.35:
+                            px, py = int(point["x"] * sx), int(point["y"] * sy)
+                            cv2.circle(preview, (px, py), 2, (40, 240, 240), -1)
                 encoded_ok, encoded = cv2.imencode(
                     ".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 82]
                 )
@@ -150,6 +167,7 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
                         "frame_number": decoded_frames - 1,
                         "image_jpeg_base64": base64.b64encode(encoded.tobytes()).decode("ascii"),
                         "detections": detections,
+                        "players": players,
                     })
                 if fps > 0:
                     next_sample_time += SAMPLE_INTERVAL_SECONDS
@@ -196,6 +214,10 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
                 "model": model_status(),
                 "frames_analyzed": vision_frames,
                 "detections": detection_totals,
+                "players_detected_total": total_players,
+                "pose_model": "MediaPipe Pose Landmarker Lite",
+                "team_classification": "jersey-color clustering (team_a/team_b/unknown)",
+                "tracking": "sampled-frame IoU/center-distance tracker",
                 "error": vision_error,
             },
             "incident_analysis": {
@@ -212,9 +234,10 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
             "ai_engine_connected": bool(vision_frames),
             "decision_engine_connected": False,
             "notice": (
-                "The local vision model detects generic people and sports-ball objects "
-                "on sampled frames. It does not identify football incidents or make "
-                "IFAB decisions."
+                "The local vision pipeline detects people and sports-ball objects, estimates "
+                "multi-person body landmarks, groups visible jersey colors and tracks "
+                "players on sampled frames. It does not identify football incidents "
+                "or make IFAB decisions."
             ),
         }
     finally:
