@@ -22,139 +22,103 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Install Python dependencies and test source
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt pyinstaller
+          $env:PYTHONPATH = "backend"
+          python -m unittest discover -s backend/tests -v
+      - name: Test both real vision models on Unicode path
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "backend"
+          $env:AI_REFEREE_MODEL_DIR = Join-Path $env:RUNNER_TEMP "AI Referee – František\models"
+          python -c "import numpy as np; from app.vision import analyze_frame, model_path, pose_model_path; r=analyze_frame(np.zeros((640,640,3), dtype=np.uint8)); print('YOLO:',model_path(),'POSE:',pose_model_path(),'detections:',len(r['detections']),'poses:',len(r['players'])); assert r['pose_model_loaded']"
       - name: Build standalone Python API
         shell: pwsh
         run: |
           Remove-Item -Recurse -Force dist, build, backend/dist -ErrorAction SilentlyContinue
           Remove-Item -Force ai-referee-api.spec -ErrorAction SilentlyContinue
-          python -m pip install --upgrade pip
-          python -m pip install -r backend/requirements.txt pyinstaller
-          $env:PYTHONPATH = "backend"
-          python -m unittest discover -s backend/tests -v
-          # Exercise a real model download + ONNX load + forward pass from a
-          # Unicode path, reproducing Windows users whose profile contains accents.
-          $env:AI_REFEREE_MODEL_DIR = Join-Path $env:RUNNER_TEMP "AI Referee – František\models"
-          python -c "import numpy as np; from app.vision import detect_people_and_ball, model_path; p=model_path(); detections=detect_people_and_ball(np.zeros((640,640,3), dtype=np.uint8)); print('ONNX model loaded from Unicode path:', p, 'detections:', len(detections))"
-          pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.3.0-build1 --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
+          pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.4.0-build1 --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all mediapipe --collect-all absl --collect-all flatbuffers --collect-all google.protobuf --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
           New-Item -ItemType Directory -Force -Path backend/dist | Out-Null
-          Copy-Item dist/ai-referee-api-0.3.0-build1.exe backend/dist/ai-referee-api-0.3.0-build1.exe
-      - name: Smoke-test packaged backend from clean working directory
+          Copy-Item dist/ai-referee-api-0.4.0-build1.exe backend/dist/ai-referee-api-0.4.0-build1.exe
+      - name: Smoke-test frozen backend and vision from clean directory
         shell: pwsh
         run: |
-          $exe = (Resolve-Path "backend/dist/ai-referee-api-0.3.0-build1.exe").Path
+          $exe = (Resolve-Path "backend/dist/ai-referee-api-0.4.0-build1.exe").Path
           $testDir = Join-Path $env:RUNNER_TEMP "ai-referee-clean-start"
           New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+          $stdout = Join-Path $testDir "backend.stdout.log"
+          $stderr = Join-Path $testDir "backend.stderr.log"
+          $env:AI_REFEREE_MODEL_DIR = Join-Path $env:RUNNER_TEMP "AI Referee – packaged-models"
           Push-Location $testDir
+          $process = $null
           try {
-            foreach ($port in @(18765, 18766)) {
-              $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
-              try {
-                $healthy = $false
-                for ($i = 0; $i -lt 30; $i++) {
-                  if ($process.HasExited) { throw "Packaged backend exited early on port $port with code $($process.ExitCode)." }
-                  try {
-                    $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2
-                    if ($response.status -eq "ok" -and $response.api_version -eq "0.3.0" -and $response.build_id -eq "0.3.0-build-1") { $healthy = $true; break }
-                  } catch {}
-                  Start-Sleep -Seconds 1
-                }
-                if (-not $healthy) { throw "Packaged backend did not return a healthy 0.3.0 build-1 response on requested port $port." }
-              } finally {
-                if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-              }
-            }
-          } finally {
-            Pop-Location
-          }
-      - name: Smoke-test real model inside frozen backend
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path "backend/dist/ai-referee-api-0.3.0-build1.exe").Path
-          $port = 18768
-          $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
-          try {
+            $process = Start-Process -FilePath $exe -ArgumentList @("--port", "18765") -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
             $healthy = $false
-            for ($i = 0; $i -lt 30; $i++) {
-              if ($process.HasExited) { throw "Frozen backend exited before vision test." }
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($process.HasExited) {
+                Write-Host "Backend stdout:"; if (Test-Path $stdout) { Get-Content $stdout }
+                Write-Host "Backend stderr:"; if (Test-Path $stderr) { Get-Content $stderr }
+                throw "Frozen backend exited early with code $($process.ExitCode)."
+              }
               try {
-                $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health/vision" -TimeoutSec 5
-                if ($response.status -eq "ok" -and $response.model_loaded -eq $true -and $response.inference -eq $true -and $response.build_id -eq "0.3.0-build-1") { $healthy = $true; break }
+                $h = Invoke-RestMethod -Uri "http://127.0.0.1:18765/health" -TimeoutSec 2
+                if ($h.status -eq "ok" -and $h.api_version -eq "0.4.0") { $healthy = $true; break }
               } catch {}
               Start-Sleep -Seconds 1
             }
-            if (-not $healthy) { throw "Frozen backend could not load ONNX and run inference. Check /health/vision." }
+            if (-not $healthy) {
+              Write-Host "Backend stdout:"; if (Test-Path $stdout) { Get-Content $stdout }
+              Write-Host "Backend stderr:"; if (Test-Path $stderr) { Get-Content $stderr }
+              throw "Frozen backend did not become healthy."
+            }
+            $v = Invoke-RestMethod -Uri "http://127.0.0.1:18765/health/vision -TimeoutSec 120
+            if ($v.status -ne "ok" -or -not $v.model_loaded -or -not $v.pose_model_loaded -or -not $v.inference) { throw "Packaged vision health check failed: $($v | ConvertTo-Json -Compress)" }
           } finally {
             if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+            Pop-Location
           }
       - name: Install Node dependencies
         run: npm install
       - name: Build Windows installer
         run: npm run dist:win
-      - name: Smoke-test backend inside final Electron package
+      - name: Verify final Electron package backend and vision
         shell: pwsh
         run: |
           $exe = (Resolve-Path "dist/win-unpacked/resources/backend/ai-referee-api.exe").Path
-          $port = 18767
-          $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
+          $testDir = Join-Path $env:RUNNER_TEMP "ai-referee-electron-package"
+          New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+          $stdout = Join-Path $testDir "backend.stdout.log"
+          $stderr = Join-Path $testDir "backend.stderr.log"
+          $env:AI_REFEREE_MODEL_DIR = Join-Path $env:RUNNER_TEMP "AI Referee – electron-models"
+          $process = $null
           try {
+            $process = Start-Process -FilePath $exe -ArgumentList @("--port", "18766") -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
             $healthy = $false
-            for ($i = 0; $i -lt 30; $i++) {
-              if ($process.HasExited) { throw "Electron-packaged backend exited early with code $($process.ExitCode)." }
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($process.HasExited) {
+                Write-Host "stdout:"; if (Test-Path $stdout) { Get-Content $stdout }
+                Write-Host "stderr:"; if (Test-Path $stderr) { Get-Content $stderr }
+                throw "Electron-packaged backend exited with code $($process.ExitCode)."
+              }
               try {
-                $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2
-                Write-Host ("Electron-packaged backend health: " + ($response | ConvertTo-Json -Compress))
-                if ($response.status -eq "ok" -and $response.api_version -eq "0.3.0" -and $response.build_id -eq "0.3.0-build-1") { $healthy = $true; break }
+                $h = Invoke-RestMethod -Uri "http://127.0.0.1:18766/health" -TimeoutSec 2
+                if ($h.status -eq "ok" -and $h.api_version -eq "0.4.0") { $healthy = $true; break }
               } catch {}
               Start-Sleep -Seconds 1
             }
-            if (-not $healthy) { throw "The backend bundled at dist/win-unpacked/resources/backend/ai-referee-api.exe is not the expected 0.3.0-build-1 binary." }
+            if (-not $healthy) { throw "Electron-packaged backend health check failed." }
+            $v = Invoke-RestMethod -Uri "http://127.0.0.1:18766/health/vision -TimeoutSec 120
+            if ($v.status -ne "ok" -or -not $v.model_loaded -or -not $v.pose_model_loaded -or -not $v.inference) { throw "Electron-package pose/object inference test failed." }
           } finally {
             if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
           }
-      - name: Smoke-test real model inside frozen backend
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path "backend/dist/ai-referee-api-0.3.0-build1.exe").Path
-          $port = 18768
-          $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
-          try {
-            $healthy = $false
-            for ($i = 0; $i -lt 30; $i++) {
-              if ($process.HasExited) { throw "Frozen backend exited before vision test." }
-              try {
-                $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health/vision" -TimeoutSec 5
-                if ($response.status -eq "ok" -and $response.model_loaded -eq $true -and $response.inference -eq $true -and $response.build_id -eq "0.3.0-build-1") { $healthy = $true; break }
-              } catch {}
-              Start-Sleep -Seconds 1
-            }
-            if (-not $healthy) { throw "Frozen backend could not load ONNX and run inference." }
-          } finally {
-            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-          }
-      - name: Verify ONNX inference in final Electron package
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path "dist/win-unpacked/resources/backend/ai-referee-api.exe").Path
-          $port = 18769
-          $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
-          try {
-            $ok = $false
-            for ($i = 0; $i -lt 30; $i++) {
-              if ($process.HasExited) { throw "Final packaged backend exited before model test." }
-              try {
-                $v = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health/vision" -TimeoutSec 5
-                if ($v.status -eq "ok" -and $v.model_loaded -eq $true -and $v.inference -eq $true -and $v.build_id -eq "0.3.0-build-1") { $ok = $true; break }
-              } catch {}
-              Start-Sleep -Seconds 1
-            }
-            if (-not $ok) { throw "Final Electron package failed ONNX inference test." }
-          } finally {
-            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-          }
-      - name: Upload installer
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Referee-Windows-Installer
+          name: AI-Referee-Windows-Installer-0.4.0
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 30

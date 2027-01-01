@@ -95,6 +95,7 @@ async def analyze_video(file: UploadFile = File(...), language: str = Form("cs")
         first_frame = None
         vision_frames = 0
         vision_error = None
+        players = []
         detection_totals = {"person": 0, "sports_ball": 0}
         while True:
             ok, frame = capture.read()
