@@ -35,7 +35,7 @@ jobs:
           # Unicode path, reproducing Windows users whose profile contains accents.
           $env:AI_REFEREE_MODEL_DIR = Join-Path $env:RUNNER_TEMP "AI Referee – František\models"
           python -c "import numpy as np; from app.vision import detect_people_and_ball, model_path; p=model_path(); detections=detect_people_and_ball(np.zeros((640,640,3), dtype=np.uint8)); print('ONNX model loaded from Unicode path:', p, 'detections:', len(detections))"
-          pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.2.7-build1 --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
+          pyinstaller --noconfirm --clean --onefile --name ai-referee-api-0.3.0-build1 --paths backend --hidden-import app --hidden-import app.main --collect-submodules app --collect-all cv2 --collect-all numpy --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all multipart backend/launcher.py
           New-Item -ItemType Directory -Force -Path backend/dist | Out-Null
           Copy-Item dist/ai-referee-api-0.2.7-build1.exe backend/dist/ai-referee-api-0.2.7-build1.exe
       - name: Smoke-test packaged backend from clean working directory
@@ -54,17 +54,37 @@ jobs:
                   if ($process.HasExited) { throw "Packaged backend exited early on port $port with code $($process.ExitCode)." }
                   try {
                     $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2
-                    if ($response.status -eq "ok" -and $response.api_version -eq "0.2.7" -and $response.build_id -eq "0.2.7-build-1") { $healthy = $true; break }
+                    if ($response.status -eq "ok" -and $response.api_version -eq "0.3.0" -and $response.build_id -eq "0.3.0-build-1") { $healthy = $true; break }
                   } catch {}
                   Start-Sleep -Seconds 1
                 }
-                if (-not $healthy) { throw "Packaged backend did not return a healthy 0.2.7 build-1 response on requested port $port." }
+                if (-not $healthy) { throw "Packaged backend did not return a healthy 0.3.0 build-1 response on requested port $port." }
               } finally {
                 if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
               }
             }
           } finally {
             Pop-Location
+          }
+      - name: Smoke-test real model inside frozen backend
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "backend/dist/ai-referee-api-0.3.0-build1.exe").Path
+          $port = 18768
+          $process = Start-Process -FilePath $exe -ArgumentList @("--port", "$port") -PassThru -WindowStyle Hidden
+          try {
+            $healthy = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($process.HasExited) { throw "Frozen backend exited before vision test." }
+              try {
+                $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health/vision" -TimeoutSec 5
+                if ($response.status -eq "ok" -and $response.model_loaded -eq $true -and $response.inference -eq $true -and $response.build_id -eq "0.3.0-build-1") { $healthy = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $healthy) { throw "Frozen backend could not load ONNX and run inference. Check /health/vision." }
+          } finally {
+            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
           }
       - name: Install Node dependencies
         run: npm install
@@ -87,7 +107,7 @@ jobs:
               } catch {}
               Start-Sleep -Seconds 1
             }
-            if (-not $healthy) { throw "The backend bundled at dist/win-unpacked/resources/backend/ai-referee-api.exe is not the expected 0.2.7-build-1 binary." }
+            if (-not $healthy) { throw "The backend bundled at dist/win-unpacked/resources/backend/ai-referee-api.exe is not the expected 0.3.0-build-1 binary." }
           } finally {
             if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
           }
