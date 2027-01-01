@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, desktopCapturer, ipcMain, session } = require("electron");
 const { spawn } = require("node:child_process");
+const http = require("node:http");
 const net = require("node:net");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -57,23 +58,44 @@ Backend exited unexpectedly (code=${code}, signal=${signal})
   });
 }
 
-async function waitForBackend(timeoutMs = 30000) {
+function requestBackendHealth(timeoutMs = 2500) {
+  return new Promise((resolve, reject) => {
+    const request = http.get(API_URL + "/health", { timeout: timeoutMs }, response => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", chunk => { body += chunk; });
+      response.on("end", () => {
+        try { resolve({ statusCode: response.statusCode, health: JSON.parse(body) }); }
+        catch { reject(new Error("Neplatná odpověď /health: " + body.slice(0, 500))); }
+      });
+    });
+    request.on("timeout", () => request.destroy(new Error("Timeout při požadavku /health")));
+    request.on("error", reject);
+  });
+}
+
+async function waitForBackend(timeoutMs = 60000) {
   const deadline = Date.now() + timeoutMs;
+  let lastError = "Zatím bez odpovědi";
   while (Date.now() < deadline) {
     if (shuttingDown || !backendProcess || backendProcess.exitCode !== null) {
-      throw new Error("Backend se nepodařilo spustit. Podrobnosti jsou v backend.log.");
+      throw new Error("Backend se nepodařilo spustit. Poslední kontrola: " + lastError + ". Podrobnosti jsou v backend.log.");
     }
     try {
-      const response = await fetch(API_URL + "/health", { signal: AbortSignal.timeout(1000) });
-      if (response.ok) {
-        const health = await response.json();
-        if (health.status === "ok" && health.mode === "local-video-inspection" && health.api_version === "0.2.5") return;
-        throw new Error("Backend version mismatch: " + (health.api_version || "unknown"));
-      }
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 400));
+      const result = await requestBackendHealth();
+      backendLog?.write("Health check HTTP " + result.statusCode + ": " + JSON.stringify(result.health) + "\\n");
+      if (result.statusCode === 200 && result.health.status === "ok" &&
+          result.health.mode === "local-video-inspection" && result.health.api_version === "0.2.5") return;
+      lastError = "Neočekávaná odpověď /health (HTTP " + result.statusCode + ")";
+      throw new Error(lastError);
+    } catch (error) {
+      lastError = error.message || String(error);
+      if (lastError.startsWith("Neočekávaná odpověď") || lastError.startsWith("Neplatná odpověď")) throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 500));
   }
-  throw new Error("Backend se nespustil v časovém limitu. Zkontroluj backend.log.");
+  backendLog?.write("Backend health check timed out. Last error: " + lastError + "\\n");
+  throw new Error("Backend se nespustil v časovém limitu. Poslední kontrola: " + lastError + ". Zkontroluj backend.log.");
 }
 
 ipcMain.handle("backend:get-url", () => API_URL);
