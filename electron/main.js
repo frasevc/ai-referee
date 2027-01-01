@@ -28,7 +28,7 @@ async function startBackend() {
   API_URL = `http://127.0.0.1:${port}`;
   const logPath = path.join(app.getPath("userData"), "backend.log");
   backendLog = fs.createWriteStream(logPath, { flags: "w" });
-  backendLog.write(`AI Referee desktop 0.2.8 startup\\nPackaged: ${app.isPackaged}\\nBackend URL: ${API_URL}\\nStarted: ${new Date().toISOString()}\\n`);
+  backendLog.write(`AI Referee desktop 0.3.0 startup\\nPackaged: ${app.isPackaged}\\nBackend URL: ${API_URL}\\nStarted: ${new Date().toISOString()}\\n`);
 
   if (app.isPackaged) {
     const executable = path.join(process.resourcesPath, "backend", "ai-referee-api.exe");
@@ -86,7 +86,7 @@ async function waitForBackend(timeoutMs = 60000) {
       const result = await requestBackendHealth();
       backendLog?.write("Health check HTTP " + result.statusCode + ": " + JSON.stringify(result.health) + "\\n");
       if (result.statusCode === 200 && result.health.status === "ok" &&
-          result.health.mode === "local-video-inspection" && result.health.api_version === "0.2.7" && result.health.build_id === "0.2.7-build-1") return;
+          result.health.mode === "local-video-inspection" && result.health.api_version === "0.3.0" && result.health.build_id === "0.3.0-build-1") return;
       lastError = "Neočekávaná odpověď /health (HTTP " + result.statusCode + ")";
       throw new Error(lastError);
     } catch (error) {
