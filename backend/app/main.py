@@ -9,7 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .vision import detect_people_and_ball, model_status
 
-app = FastAPI(title="AI Referee API", version="0.2.6")
+BUILD_ID = "0.2.7-build-1"
+app = FastAPI(title="AI Referee API", version="0.2.7")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["null", "file://", "http://localhost", "http://127.0.0.1"],
@@ -28,6 +29,7 @@ async def health():
         "status": "ok",
         "mode": "local-video-inspection",
         "api_version": app.version,
+        "build_id": BUILD_ID,
         "video_inspection": True,
         "ai_engine_connected": False,
         "decision_engine_connected": False,
