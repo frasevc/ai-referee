@@ -2,7 +2,7 @@ name: Build Windows installer
 
 on:
   push:
-    branches: [main, feature/screen-capture-analysis]
+    branches: [main, feature/screen-capture-analysis, feature/incident-detection-engine]
   workflow_dispatch:
 
 permissions:
